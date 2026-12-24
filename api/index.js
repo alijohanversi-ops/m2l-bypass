@@ -1,15 +1,15 @@
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
 
-const HIGH_TARGET_RE = /(safefileku\.com|mediafire\.com|drive\.google\.com|mega\.nz|dropbox\.com|pixeldrain\.com|gofile\.io|zippyshare\.com|sfile\.co|\/download\/|\/file\/)/i;
-const NOISE_RE = /(move2link\.co|google|gstatic|googleapis|googleusercontent|googletagmanager|googlesyndication|doubleclick|facebook\.com|fbcdn|instagram|tiktok|youtube|cloudflare|jsdelivr|jquery|bootstrap|fontawesome|w3\.org|schema\.org|whatsapp|telegram|twitter\.com|x\.com|cdn\.)/i;
+const NOISE_RE = /(google|gstatic|googleapis|googleusercontent|googletagmanager|googlesyndication|doubleclick|facebook\.com|fbcdn|instagram|tiktok|youtube|cloudflare|jsdelivr|jquery|bootstrap|fontawesome|w3\.org|schema\.org|whatsapp|telegram|twitter\.com|x\.com|cdn\.|cloudfront|amazonaws)/i;
+const FILE_HOST_RE = /(safefileku\.com|mediafire\.com|drive\.google\.com|mega\.nz|dropbox\.com|pixeldrain\.com|gofile\.io|zippyshare\.com|sfile\.co|workupload|mega\.co\.nz|drive\.googleusercontent|devuploads\.com)/i;
 
 const HTML = String.raw`<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>M2L · Atelier</title>
+<title>Universal Bypass · Atelier</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -38,6 +38,26 @@ const HTML = String.raw`<!DOCTYPE html>
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .wrap{width:100%;max-width:470px;position:relative;z-index:1}
+  .topNotice{
+    position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:98;
+    background:linear-gradient(180deg,#2a1c12,#1a1209);
+    border:1px solid rgba(226,109,61,.55);
+    color:#f3c3ad;
+    font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+    padding:10px 14px;border-radius:10px;
+    display:flex;align-items:center;gap:10px;
+    box-shadow:0 12px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    animation:slideDown .55s cubic-bezier(.22,.8,.36,1) both;
+    max-width:calc(100vw - 32px);
+  }
+  @keyframes slideDown{from{opacity:0;transform:translate(-50%,-24px)}to{opacity:1;transform:translate(-50%,0)}}
+  .topNotice span{flex:1;line-height:1.35}
+  .topNotice button{
+    background:transparent;border:0;color:#f3c3ad;font-size:18px;cursor:pointer;
+    padding:0 4px;line-height:1;font-weight:600;
+  }
+  .topNotice button:hover{color:#fff}
+  .topNotice.hide{display:none}
   .top{display:flex;justify-content:space-between;align-items:center;padding:10px 0 16px;border-bottom:1px solid var(--line)}
   .brand{display:flex;align-items:center;gap:10px}
   .mark{width:28px;height:28px;border:1px solid var(--line2);border-radius:6px;display:grid;place-items:center;background:linear-gradient(145deg,#1b1710,#0e0c09);font-family:var(--mono);font-size:11px;color:var(--brass);font-weight:600}
@@ -49,6 +69,9 @@ const HTML = String.raw`<!DOCTYPE html>
   .dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(62,184,125,.6)}
   .dot.err{background:var(--err)}
   @keyframes pulse{50%{opacity:.3}}
+  .viewPane{transition:opacity .3s ease, transform .3s ease}
+  .viewPane.enter{animation:viewIn .42s cubic-bezier(.22,.8,.36,1) both}
+  @keyframes viewIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
   .card{margin-top:18px;background:linear-gradient(180deg,rgba(24,21,16,.9),rgba(15,13,10,.92));border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04)}
   .label{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
   input[type=url], input[type=text]{width:100%;padding:13px 14px;background:#0a0907;border:1px solid var(--line2);border-radius:9px;font:inherit;font-size:13.5px;color:var(--ink);outline:none;transition:border-color .18s, box-shadow .18s}
@@ -82,13 +105,13 @@ const HTML = String.raw`<!DOCTYPE html>
   .copyBtn:hover{color:var(--ink);border-color:var(--ink)}
   .copyBtn:disabled{opacity:.35;cursor:default}
   .liveBox{margin-top:14px;display:none;flex-direction:column;gap:10px}
-  .liveBox.show{display:flex}
+  .liveBox.show{display:flex;animation:viewIn .35s ease both}
   .frame{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line2);background:#000;box-shadow:0 18px 50px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.04);aspect-ratio:390/844;max-height:68vh;margin:0 auto;width:100%;max-width:320px;cursor:crosshair}
   .frame img{width:100%;height:100%;object-fit:fill;display:block;user-select:none;-webkit-user-drag:none}
   .frame::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.04),transparent 20%,transparent 80%,rgba(0,0,0,.25))}
   .ripple{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid var(--copper);background:rgba(226,109,61,.25);pointer-events:none;animation:rip .45s ease-out forwards}
   @keyframes rip{to{transform:scale(2.2);opacity:0}}
-  .captchaHint{display:none;padding:9px 11px;border-radius:8px;background:rgba(226,109,61,.1);border:1px solid rgba(226,109,61,.35);color:#f3c3ad;font-family:var(--mono);font-size:10.5px;line-height:1.45}
+  .captchaHint{display:none;padding:10px 11px;border-radius:8px;background:rgba(226,109,61,.12);border:1px solid rgba(226,109,61,.4);color:#f3c3ad;font-family:var(--mono);font-size:10.5px;line-height:1.5}
   .captchaHint.show{display:block}
   .liveControls{display:flex;gap:8px}
   .liveControls input{flex:1;padding:10px 12px;font-size:13px}
@@ -106,7 +129,7 @@ const HTML = String.raw`<!DOCTYPE html>
   .ttAuthor{display:flex;align-items:center;gap:10px}
   .ttAvatar{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--line2);background:#181510}
   .ttName{font-size:13px;font-weight:600}
-  .ttSub{font-family:var(--mono);font-size:10px;color:var(--muted)}
+  .ttSub{font-family:var(--mono);font-size:10px;color:var(--muted);word-break:break-word}
   .ttRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .dlBtn{padding:9px 12px;border-radius:8px;background:var(--ink);color:#0b0a08;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer}
   .dlBtn:hover{background:#fff}
@@ -118,7 +141,6 @@ const HTML = String.raw`<!DOCTYPE html>
   .ttSlide img{width:100%;display:block;aspect-ratio:9/16;object-fit:cover;background:#111}
   .ttSlide .btns{padding:6px;display:flex;flex-direction:column;gap:6px}
   .ttSlide .dlBtn{width:100%;justify-content:center;padding:7px 8px;font-size:9.5px}
-  .hidden{display:none !important}
   .note{margin-top:26px;padding:20px 4px 0;border-top:1px solid var(--line)}
   .note .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--copper);margin-bottom:6px}
   .note h2{margin:0 0 10px;font-family:var(--serif);font-weight:400;font-size:25px;line-height:1.15;color:var(--ink)}
@@ -141,19 +163,25 @@ const HTML = String.raw`<!DOCTYPE html>
 </style>
 </head>
 <body>
+
+<div class="topNotice" id="topNotice">
+  <span>⚠ kalau ada error lapor admin ok!</span>
+  <button type="button" id="closeNotice" aria-label="tutup">×</button>
+</div>
+
 <div class="wrap">
   <div class="top">
     <div class="brand">
-      <div class="mark">M2L</div>
-      <h1>Bypass <span>Atelier</span></h1>
+      <div class="mark">BYP</div>
+      <h1>Universal <span>Bypass</span></h1>
     </div>
     <div class="pill"><span id="dot" class="dot"></span><span id="state">idle</span></div>
   </div>
 
-  <div id="viewBypass">
+  <div id="viewBypass" class="viewPane">
     <div class="card">
-      <div class="label"><span>Tautan move2link</span><span>shortlink resolver</span></div>
-      <input id="url" type="url" placeholder="tempel tautan di sini…" autocomplete="off" spellcheck="false">
+      <div class="label"><span>Shortlink</span><span>universal resolver</span></div>
+      <input id="url" type="url" placeholder="tempel shortlink apa saja di sini…" autocomplete="off" spellcheck="false">
 
       <div class="modes">
         <button type="button" class="mode active" data-mode="auto">Otomatis</button>
@@ -165,10 +193,10 @@ const HTML = String.raw`<!DOCTYPE html>
         <button type="button" id="stopBtn" class="btn btn-ghost" style="display:none">Stop</button>
       </div>
 
-      <div class="statusRow"><span id="dot2" class="dot"></span><span id="status">siap. tempel tautan lalu jalankan.</span></div>
+      <div class="statusRow"><span id="dot2" class="dot"></span><span id="status">siap. tempel shortlink lalu jalankan.</span></div>
 
       <div class="cdRow">
-        <span class="cdLabel">Kuota bypass</span>
+        <span class="cdLabel">Kuota · gagal tidak dihitung</span>
         <span id="cdBadge" class="cdBadge">5/5 tersisa</span>
       </div>
 
@@ -179,8 +207,8 @@ const HTML = String.raw`<!DOCTYPE html>
 
       <div class="liveBox" id="liveBox">
         <div class="captchaHint" id="captchaHint">
-          <b>Terdeteksi verifikasi / captcha di halaman target.</b><br>
-          Tap langsung kotak centang atau gambar captcha di layar di bawah. Kalau ada kolom ketik, ketik di kolom bawah lalu tekan Kirim.
+          <b id="captchaHintTitle">Verifikasi Cloudflare / Captcha terdeteksi.</b><br>
+          <span id="captchaHintText">Centang kotak verifikasi di layar bawah. Verifikasi ini langsung dipakai untuk melewati shortlink di sesi yang sama.</span>
         </div>
         <div class="frame" id="frame">
           <img id="liveImg" alt="live viewport">
@@ -205,7 +233,7 @@ const HTML = String.raw`<!DOCTYPE html>
     </div>
   </div>
 
-  <div id="viewTiktok" style="display:none">
+  <div id="viewTiktok" class="viewPane" style="display:none">
     <div class="card">
       <div class="label"><span>TikTok Downloader</span><span>no watermark · audio · VT</span></div>
       <input id="ttUrl" type="url" placeholder="tempel tautan tiktok di sini…" autocomplete="off" spellcheck="false">
@@ -224,35 +252,41 @@ const HTML = String.raw`<!DOCTYPE html>
 
   <section class="note">
     <div class="kicker">Tentang Web Ini</div>
-    <h2>Satu konsol,<br><em>dua modul.</em></h2>
+    <h2>Buka shortlink apa saja,<br><em>termasuk yang pakai captcha.</em></h2>
     <p>
-      Halaman ini adalah konsol utilitas pribadi yang berjalan sepenuhnya di serverless.
-      Semua proses berat dikerjakan di server, perangkat kamu hanya menampilkan hasil.
-      Tidak ada database, tidak ada pelacak, dan tautan yang diproses tidak disimpan.
+      Alat ini membuka tautan di peramban headless yang berjalan di server. Ia membaca
+      rantai redirect, memindai halaman, memecahkan redirect berbasis JavaScript, dan
+      mengambil URL tujuan aslinya — mendukung verifikasi Cloudflare secara manual lewat
+      layar langsung.
     </p>
     <ol>
-      <li><strong>Modul Resolver</strong> — membuka shortlink di peramban headless, mempercepat timer, membuka tombol terkunci, dan menampilkan layar verifikasi langsung jika halaman meminta captcha. Ada kuota 5 percobaan per 10 menit agar fungsi serverless tetap stabil.</li>
-      <li><strong>Modul TikTok</strong> — mengambil metadata publik dari tautan TikTok lalu menyediakan unduhan video tanpa watermark, audio/lagu, foto profil, slide foto VT, dan live photo di dalam VT. Modul ini tanpa batas kuota.</li>
-      <li><strong>Modal verifikasi</strong> — setiap kali kamu menekan tombol bypass, muncul dialog verifikasi captcha lebih dulu; jika halaman tujuan memang punya captcha, layar verifikasi langsung terbuka agar bisa diselesaikan dengan tangan.</li>
+      <li><strong>Tempel shortlink apa saja</strong> — Move2link, SFL, Ouo, Linkvertise, bit.ly, s.fl, dst. Selama halaman tidak meminta login berlapis, alat akan menelusuri redirect-nya.</li>
+      <li><strong>Pilih mode.</strong> Otomatis untuk jalan cepat. Live Captcha untuk shortlink dengan Cloudflare / Turnstile / captcha manual.</li>
+      <li><strong>Verifikasi Cloudflare</strong> muncul dalam modal lebih dulu; jika halaman benar-benar meminta verifikasi, layar target dibuka dan kamu bisa tap centang / gambar captcha langsung.</li>
+      <li><strong>Link tujuan</strong> ditampilkan dan otomatis disalin. Kuota hanya berkurang jika berhasil.</li>
     </ol>
+    <p>
+      Ada juga <strong>modul TikTok</strong> di tombol bawah: unduh video tanpa watermark,
+      audio/lagu, foto profil, slide foto VT, dan live photo di VT — tanpa batas kuota.
+    </p>
     <dl class="specs">
       <dt>runtime</dt><dd>Node 24 · Vercel Serverless</dd>
       <dt>mesin</dt><dd>Chromium headless + live stream</dd>
       <dt>kanal kontrol</dt><dd>ntfy relay (tanpa akun)</dd>
       <dt>privasi</dt><dd>tanpa database · tanpa tracker</dd>
-      <dt>kuota bypass</dt><dd>5 / 10 menit</dd>
+      <dt>kuota bypass</dt><dd>5 sukses / 60 menit</dd>
     </dl>
   </section>
 
   <footer>
-    <span>m2l.bypass / atelier</span>
-    <span>v3.0</span>
+    <span>universal.bypass / atelier</span>
+    <span>v7.0 · final</span>
   </footer>
 </div>
 
 <div class="modal" id="verifyModal">
   <div class="modalCard">
-    <div class="modalTitle" id="verifyTitle">Verifikasi Captcha</div>
+    <div class="modalTitle" id="verifyTitle">Verifikasi Cloudflare</div>
     <div class="modalSpin"></div>
     <div class="modalSub" id="verifySub">Mohon tunggu, memeriksa halaman tujuan…</div>
   </div>
@@ -265,59 +299,45 @@ const HTML = String.raw`<!DOCTYPE html>
   var statusEl = $('#status'), dot = $('#dot'), dot2 = $('#dot2'), stateEl = $('#state');
   var resultBox = $('#resultBox'), resultText = $('#resultText'), copyBtn = $('#copyBtn');
   var logEl = $('#log'), liveBox = $('#liveBox'), liveImg = $('#liveImg'), frame = $('#frame');
-  var captchaHint = $('#captchaHint'), textInput = $('#textInput'), sendText = $('#sendText');
+  var captchaHint = $('#captchaHint'), captchaHintTitle = $('#captchaHintTitle'), captchaHintText = $('#captchaHintText');
+  var textInput = $('#textInput'), sendText = $('#sendText');
   var mode = 'auto';
   var abortCtrl = null;
   var currentSid = null;
   var verifyModal = $('#verifyModal'), verifyTitle = $('#verifyTitle'), verifySub = $('#verifySub');
+  var verifying = false;
+  var sessionGuard = null;
 
-  function showVerify(t, s){
-    verifyTitle.textContent = t;
-    verifySub.textContent = s;
-    verifyModal.classList.add('show');
+  // top notice dismiss
+  var topNotice = $('#topNotice');
+  var closeNotice = $('#closeNotice');
+  if (closeNotice) {
+    closeNotice.addEventListener('click', function(){ topNotice.classList.add('hide'); });
   }
-  function hideVerify(){ verifyModal.classList.remove('show'); }
 
-  var CD_MAX = 5;
-  var CD_WINDOW = 10 * 60 * 1000;
-  var CD_KEY = 'm2l_cd_v3';
+  function showVerify(t, s){ verifyTitle.textContent = t; verifySub.textContent = s; verifyModal.classList.add('show'); verifying = true; }
+  function hideVerify(){ verifyModal.classList.remove('show'); verifying = false; }
 
+  // ─── Cooldown 5 sukses / 60 menit ───
+  var CD_MAX = 5, CD_WINDOW = 60 * 60 * 1000, CD_KEY = 'lewat_cd_v2';
   function cdLoad(){
     try {
-      var raw = localStorage.getItem(CD_KEY);
-      if (!raw) return [];
-      var arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return [];
-      var now = Date.now();
-      return arr.filter(function(t){ return now - t < CD_WINDOW; });
+      var raw = localStorage.getItem(CD_KEY); if (!raw) return [];
+      var arr = JSON.parse(raw); if (!Array.isArray(arr)) return [];
+      var now = Date.now(); return arr.filter(function(t){ return now - t < CD_WINDOW; });
     } catch(e){ return []; }
   }
-  function cdSave(arr){
-    try { localStorage.setItem(CD_KEY, JSON.stringify(arr)); } catch(e){}
-  }
+  function cdSave(arr){ try { localStorage.setItem(CD_KEY, JSON.stringify(arr)); } catch(e){} }
   function cdCheck(){
-    var arr = cdLoad();
-    var now = Date.now();
+    var arr = cdLoad(); var now = Date.now();
     if (arr.length < CD_MAX) return { allowed: true, remaining: CD_MAX - arr.length, waitMs: 0 };
     var oldest = Math.min.apply(null, arr);
-    var waitMs = CD_WINDOW - (now - oldest);
-    return { allowed: false, remaining: 0, waitMs: Math.max(0, waitMs) };
+    return { allowed: false, remaining: 0, waitMs: Math.max(0, CD_WINDOW - (now - oldest)) };
   }
-  function cdRecord(){
-    var arr = cdLoad();
-    arr.push(Date.now());
-    cdSave(arr);
-  }
-  function cdFmt(ms){
-    var s = Math.ceil(ms / 1000);
-    var m = Math.floor(s / 60);
-    var r = s % 60;
-    return m > 0 ? (m + 'm ' + r + 's') : (r + 's');
-  }
+  function cdRecord(){ var arr = cdLoad(); arr.push(Date.now()); cdSave(arr); }
+  function cdFmt(ms){ var s = Math.ceil(ms/1000); var m = Math.floor(s/60); var r = s%60; return m>0?(m+'m '+r+'s'):(r+'s'); }
   function cdRender(){
-    var c = cdCheck();
-    var el = $('#cdBadge');
-    if (!el) return c;
+    var c = cdCheck(); var el = $('#cdBadge'); if (!el) return c;
     if (c.allowed) {
       el.className = 'cdBadge' + (c.remaining === 1 ? ' low' : '');
       el.textContent = c.remaining + '/' + CD_MAX + ' tersisa';
@@ -332,10 +352,7 @@ const HTML = String.raw`<!DOCTYPE html>
   var cdTick = null;
   function cdStartTicker(){
     if (cdTick) return;
-    cdTick = setInterval(function(){
-      var c = cdRender();
-      if (c.allowed) { clearInterval(cdTick); cdTick = null; }
-    }, 1000);
+    cdTick = setInterval(function(){ var c = cdRender(); if (c.allowed) { clearInterval(cdTick); cdTick = null; } }, 1000);
   }
 
   function setState(cls, text){
@@ -344,56 +361,40 @@ const HTML = String.raw`<!DOCTYPE html>
     stateEl.textContent = cls === 'run' ? 'running' : cls === 'ok' ? 'selesai' : cls === 'err' ? 'gagal' : 'idle';
     statusEl.textContent = text;
   }
-  function log(obj){
-    logEl.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
-  }
+  function log(obj){ logEl.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); }
   function showResult(u){
-    resultBox.classList.add('has');
-    resultText.textContent = '';
+    resultBox.classList.add('has'); resultText.textContent = '';
     var a = document.createElement('a');
     a.href = u; a.textContent = u; a.target = '_blank'; a.rel = 'noopener';
     resultText.appendChild(a);
-    copyBtn.disabled = false;
-    copyBtn._url = u;
+    copyBtn.disabled = false; copyBtn._url = u;
   }
 
   function activateMode(m){
     mode = m;
-    document.querySelectorAll('.mode').forEach(function(x){
-      x.classList.toggle('active', x.getAttribute('data-mode') === m);
-    });
+    document.querySelectorAll('.mode').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-mode') === m); });
     goLabel.textContent = m === 'live' ? 'Mulai Live Captcha' : 'Bypass Sekarang';
     liveBox.classList.toggle('show', m === 'live');
   }
   document.querySelectorAll('.mode').forEach(function(b){
-    b.addEventListener('click', function(){
-      if (abortCtrl) return;
-      activateMode(b.getAttribute('data-mode'));
-    });
+    b.addEventListener('click', function(){ if (abortCtrl || verifying) return; activateMode(b.getAttribute('data-mode')); });
   });
 
-  // switch views
-  $('#openTiktok').addEventListener('click', function(){
-    $('#viewBypass').style.display = 'none';
-    $('#viewTiktok').style.display = 'block';
-    window.scrollTo(0,0);
-  });
-  $('#backBypass').addEventListener('click', function(){
-    $('#viewTiktok').style.display = 'none';
-    $('#viewBypass').style.display = 'block';
-    window.scrollTo(0,0);
-  });
-
-  function makeSid(){
-    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  function switchView(showId, hideId){
+    var showEl = document.getElementById(showId), hideEl = document.getElementById(hideId);
+    if (hideEl) hideEl.style.display = 'none';
+    if (showEl) { showEl.style.display = 'block'; showEl.classList.remove('enter'); void showEl.offsetWidth; showEl.classList.add('enter'); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  $('#openTiktok').addEventListener('click', function(){ switchView('viewTiktok', 'viewBypass'); });
+  $('#backBypass').addEventListener('click', function(){ switchView('viewBypass', 'viewTiktok'); });
+
+  function makeSid(){ return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9); }
   async function sendCmd(obj){
     if (!currentSid) return;
     try {
-      await fetch('https://ntfy.sh/m2l-' + currentSid + '-cmd', {
-        method: 'POST',
-        body: JSON.stringify(obj),
-        headers: { 'Content-Type': 'text/plain' }
+      await fetch('https://ntfy.sh/lewat-' + currentSid + '-cmd', {
+        method: 'POST', body: JSON.stringify(obj), headers: { 'Content-Type': 'text/plain' }
       });
     } catch(e){}
   }
@@ -414,344 +415,266 @@ const HTML = String.raw`<!DOCTYPE html>
     sendCmd({ t: 'click', x: x, y: y });
   });
 
-  sendText.addEventListener('click', function(){
-    var v = textInput.value;
-    if (!v) return;
-    sendCmd({ t: 'type', text: v });
-    textInput.value = '';
-  });
-  textInput.addEventListener('keydown', function(ev){
-    if (ev.key === 'Enter') { ev.preventDefault(); sendText.click(); }
-  });
+  sendText.addEventListener('click', function(){ var v = textInput.value; if (!v) return; sendCmd({ t: 'type', text: v }); textInput.value = ''; });
+  textInput.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); sendText.click(); } });
   document.querySelectorAll('.key[data-key]').forEach(function(k){
-    k.addEventListener('click', function(){
-      sendCmd({ t: 'key', key: k.getAttribute('data-key') });
-    });
+    k.addEventListener('click', function(){ sendCmd({ t: 'key', key: k.getAttribute('data-key') }); });
   });
   $('#forceScan').addEventListener('click', function(){ sendCmd({ t: 'continue' }); });
 
   copyBtn.addEventListener('click', async function(){
     if (!copyBtn._url) return;
-    try {
-      await navigator.clipboard.writeText(copyBtn._url);
-      copyBtn.textContent = 'tersalin';
-      setTimeout(function(){ copyBtn.textContent = 'salin'; }, 1200);
-    } catch(e){}
+    try { await navigator.clipboard.writeText(copyBtn._url); copyBtn.textContent = 'tersalin'; setTimeout(function(){ copyBtn.textContent = 'salin'; }, 1200); } catch(e){}
   });
+
+  function ensureSessionGuard(ms){
+    if (sessionGuard) clearTimeout(sessionGuard);
+    sessionGuard = setTimeout(function(){
+      if (verifying || abortCtrl) {
+        hideVerify();
+        if (abortCtrl) abortCtrl.abort();
+        setState('err', 'sesi timeout · kuota utuh');
+        goBtn.disabled = false; stopBtn.style.display = 'none';
+      }
+    }, ms);
+  }
+  function clearSessionGuard(){ if (sessionGuard) { clearTimeout(sessionGuard); sessionGuard = null; } }
 
   async function runAuto(url){
     goBtn.disabled = true;
-    showVerify('Verifikasi Captcha', 'Mohon tunggu, memeriksa halaman tujuan…');
-    setState('run', 'memverifikasi tautan…');
-    resultBox.classList.remove('has');
-    resultText.textContent = '—';
-    copyBtn.disabled = true;
-    logEl.textContent = '—';
+    showVerify('Verifikasi Cloudflare', 'Mohon tunggu, memeriksa halaman tujuan…');
+    setState('run', 'memeriksa shortlink…');
+    resultBox.classList.remove('has'); resultText.textContent = '—';
+    copyBtn.disabled = true; logEl.textContent = '—';
+    ensureSessionGuard(65000);
     var t0 = Date.now();
     try {
       var r = await fetch('/api/index?url=' + encodeURIComponent(url));
-      if (r.status === 429) {
-        var d429 = await r.json();
-        hideVerify();
-        setState('err', 'server cooldown ' + (d429.waitText || ''));
-        log(d429);
-        goBtn.disabled = false;
-        return;
+      var raw = await r.text();
+      var data;
+      try { data = JSON.parse(raw); } catch(e){
+        hideVerify(); clearSessionGuard();
+        setState('err', 'respon server tidak valid (' + r.status + ') · kuota utuh');
+        log(raw.slice(0, 300)); goBtn.disabled = false; return;
       }
-      var data = await r.json();
+      if (r.status === 429) {
+        hideVerify(); clearSessionGuard();
+        setState('err', 'server cooldown ' + (data.waitText || '') + ' · kuota utuh');
+        log(data); goBtn.disabled = false; return;
+      }
       var dt = ((Date.now() - t0) / 1000).toFixed(1);
       if (data.ok && data.finalUrl) {
-        hideVerify();
+        hideVerify(); clearSessionGuard();
+        cdRecord(); cdRender(); cdStartTicker();
         setState('ok', 'berhasil dalam ' + dt + ' dtk.');
         showResult(data.finalUrl);
         try { await navigator.clipboard.writeText(data.finalUrl); } catch(e){}
         goBtn.disabled = false;
-      } else if (data.needCaptcha) {
-        hideVerify();
+      } else if (data.needCaptcha || data.isCloudflare) {
+        hideVerify(); clearSessionGuard();
         activateMode('live');
-        statusEl.textContent = 'captcha terdeteksi · selesaikan verifikasi di layar.';
-        runLive(url);
+        captchaHint.classList.add('show');
+        if (data.isCloudflare) {
+          captchaHintTitle.textContent = 'Verifikasi Cloudflare terdeteksi.';
+          captchaHintText.textContent = 'Selesaikan centang Cloudflare di layar bawah. Setelah lolos, sesi ini langsung melanjutkan shortlink dan mengambil tautan tujuan.';
+        } else {
+          captchaHintTitle.textContent = 'Captcha terdeteksi di shortlink.';
+          captchaHintText.textContent = 'Selesaikan verifikasi di layar bawah. Sesi ini langsung melanjutkan ke tautan tujuan.';
+        }
+        statusEl.textContent = 'menyambungkan sesi verifikasi…';
+        showVerify('Verifikasi Cloudflare', 'Membuka sesi live agar verifikasi dipakai melewati shortlink…');
+        setTimeout(function(){ runLive(url, true); }, 250);
       } else {
-        hideVerify();
-        setState('err', 'otomatis gagal (' + dt + ' dtk)');
-        log(data);
-        goBtn.disabled = false;
+        hideVerify(); clearSessionGuard();
+        setState('err', 'otomatis gagal (' + dt + ' dtk) · kuota utuh');
+        log(data); goBtn.disabled = false;
       }
     } catch(e) {
-      hideVerify();
-      setState('err', 'kesalahan jaringan');
-      log(String(e));
-      goBtn.disabled = false;
+      hideVerify(); clearSessionGuard();
+      setState('err', 'kesalahan jaringan · kuota utuh');
+      log(String(e)); goBtn.disabled = false;
     }
   }
 
-  async function runLive(url){
+  async function runLive(url, fromAuto){
     if (abortCtrl) abortCtrl.abort();
     abortCtrl = new AbortController();
     currentSid = makeSid();
     liveBox.classList.add('show');
-    goBtn.disabled = true;
-    stopBtn.style.display = 'flex';
-    showVerify('Menyiapkan Live Captcha', 'Mohon tunggu, membuka layar verifikasi…');
-    setState('run', 'membuka sesi live…');
-    resultBox.classList.remove('has');
-    resultText.textContent = '—';
-    copyBtn.disabled = true;
-    captchaHint.classList.remove('show');
-    logEl.textContent = '—';
+    goBtn.disabled = true; stopBtn.style.display = 'flex';
+    if (!verifyModal.classList.contains('show')) showVerify('Verifikasi Cloudflare', 'Mohon tunggu, membuka layar verifikasi…');
+    setState('run', 'membuka sesi verifikasi…');
+    resultBox.classList.remove('has'); resultText.textContent = '—';
+    copyBtn.disabled = true; logEl.textContent = '—';
+    ensureSessionGuard(68000);
 
     var ended = false;
-    function finish(cls, msg){
-      if (ended) return;
-      ended = true;
-      hideVerify();
+    function finish(cls, msg, okFlag){
+      if (ended) return; ended = true;
+      hideVerify(); clearSessionGuard();
+      if (okFlag) { cdRecord(); cdStartTicker(); }
+      if (!okFlag && msg && msg.indexOf('kuota') === -1 && msg.indexOf('dihentikan') === -1) msg += ' · kuota utuh';
       setState(cls, msg);
-      goBtn.disabled = false;
-      stopBtn.style.display = 'none';
-      abortCtrl = null;
-      currentSid = null;
+      goBtn.disabled = false; stopBtn.style.display = 'none';
+      abortCtrl = null; currentSid = null;
+      cdRender();
     }
 
     try {
-      var res = await fetch('/api/index?mode=live&url=' + encodeURIComponent(url) + '&sid=' + encodeURIComponent(currentSid), {
-        signal: abortCtrl.signal
-      });
+      var res = await fetch('/api/index?mode=live&url=' + encodeURIComponent(url) + '&sid=' + encodeURIComponent(currentSid), { signal: abortCtrl.signal });
       if (res.status === 429) {
-        var d429 = await res.json();
-        finish('err', 'cooldown server ' + (d429.waitText || ''));
-        return;
+        var raw429 = await res.text(); var d429 = {};
+        try { d429 = JSON.parse(raw429); } catch(e){}
+        finish('err', 'cooldown server ' + (d429.waitText || ''), false); return;
       }
-      if (!res.ok || !res.body) { finish('err', 'gagal membuka stream'); return; }
-      var reader = res.body.getReader();
-      var dec = new TextDecoder();
-      var buf = '';
+      if (!res.ok || !res.body) { finish('err', 'gagal membuka stream', false); return; }
+      var reader = res.body.getReader(); var dec = new TextDecoder(); var buf = '';
       while (true) {
-        var chunk = await reader.read();
-        if (chunk.done) break;
+        var chunk = await reader.read(); if (chunk.done) break;
         buf += dec.decode(chunk.value, { stream: true });
-        var lines = buf.split('\n');
-        buf = lines.pop();
+        var lines = buf.split('\n'); buf = lines.pop();
         for (var i = 0; i < lines.length; i++) {
-          var line = lines[i].trim();
-          if (!line) continue;
-          var msg;
-          try { msg = JSON.parse(line); } catch(e){ continue; }
+          var line = lines[i].trim(); if (!line) continue;
+          var msg; try { msg = JSON.parse(line); } catch(e){ continue; }
           if (msg.type === 'shot' && msg.b64) {
-            hideVerify();
-            liveImg.src = 'data:image/jpeg;base64,' + msg.b64;
-            if (msg.hasCaptcha) captchaHint.classList.add('show');
+            hideVerify(); liveImg.src = 'data:image/jpeg;base64,' + msg.b64;
+            if (msg.hasCaptcha) {
+              captchaHint.classList.add('show');
+              if (msg.isCloudflare) {
+                captchaHintTitle.textContent = 'Verifikasi Cloudflare aktif.';
+                captchaHintText.textContent = 'Tap kotak centang Cloudflare / Turnstile di layar. Begitu lolos, shortlink langsung dilewati otomatis.';
+              }
+            }
             if (msg.url) statusEl.textContent = 'live · ' + msg.url.replace(/^https?:\/\//,'').slice(0, 46);
           } else if (msg.type === 'done' && msg.finalUrl) {
             showResult(msg.finalUrl);
             try { await navigator.clipboard.writeText(msg.finalUrl); } catch(e){}
-            finish('ok', 'berhasil ditangkap dari sesi live.');
+            finish('ok', 'berhasil ditangkap dari sesi verifikasi.', true);
             try { reader.cancel(); } catch(e){}
             return;
           } else if (msg.type === 'error') {
-            log(msg);
-            finish('err', msg.error || 'stream error');
-            return;
+            log(msg); finish('err', msg.error || 'stream error', false); return;
           } else if (msg.type === 'end') {
-            if (!ended) finish('err', 'sesi live berakhir tanpa tautan');
-            return;
+            if (!ended) finish('err', 'sesi berakhir tanpa tautan', false); return;
           }
         }
       }
-      if (!ended) finish('err', 'stream tertutup');
+      if (!ended) finish('err', 'stream tertutup', false);
     } catch(e) {
-      if (e && e.name === 'AbortError') finish('', 'dihentikan.');
-      else finish('err', 'error: ' + e);
+      if (e && e.name === 'AbortError') finish('', 'dihentikan.', false);
+      else finish('err', 'error: ' + e, false);
     }
   }
 
-  stopBtn.addEventListener('click', function(){ if (abortCtrl) abortCtrl.abort(); });
+  stopBtn.addEventListener('click', function(){ clearSessionGuard(); hideVerify(); if (abortCtrl) abortCtrl.abort(); });
 
   goBtn.addEventListener('click', function(){
     var url = input.value.trim();
     if (!url) { setState('', 'masukkan tautan dulu.'); return; }
     if (!/^https?:\/\//i.test(url)) { setState('err', 'format tautan tidak valid.'); return; }
-
+    if (abortCtrl || verifying) return;
     var c = cdCheck();
-    if (!c.allowed) {
-      cdRender();
-      cdStartTicker();
-      setState('err', 'cooldown · tunggu ' + cdFmt(c.waitMs));
-      return;
-    }
-    cdRecord();
-    cdRender();
-    cdStartTicker();
-
-    if (mode === 'live') runLive(url);
+    if (!c.allowed) { cdRender(); cdStartTicker(); setState('err', 'cooldown · tunggu ' + cdFmt(c.waitMs)); return; }
+    if (mode === 'live') runLive(url, false);
     else runAuto(url);
   });
 
-  input.addEventListener('keydown', function(ev){
-    if (ev.key === 'Enter') { ev.preventDefault(); goBtn.click(); }
-  });
+  input.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); goBtn.click(); } });
 
   cdRender();
   if (!cdCheck().allowed) cdStartTicker();
 
   // ─── TIKTOK MODULE ───
   var ttUrl = $('#ttUrl'), ttGo = $('#ttGo'), ttStatus = $('#ttStatus'), ttDot = $('#ttDot'), ttResult = $('#ttResult'), ttLog = $('#ttLog');
-
-  function el(tag, cls, text){
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.textContent = text;
-    return e;
-  }
-  function makeDl(label, url, filename, alt){
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
+  function makeDl(label, url, filename, alt, direct){
     var a = document.createElement('a');
     a.className = 'dlBtn' + (alt ? ' alt' : '');
-    a.href = '/api/tiktok?proxy=' + encodeURIComponent(url) + '&filename=' + encodeURIComponent(filename);
-    a.textContent = label;
-    return a;
+    if (direct) { a.href = url; a.target = '_blank'; a.rel = 'noopener'; }
+    else { a.href = '/api/tiktok?proxy=' + encodeURIComponent(url) + '&filename=' + encodeURIComponent(filename); }
+    a.textContent = label; return a;
   }
   function makeCopy(label, url){
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'dlBtn alt';
-    b.textContent = label;
-    b.addEventListener('click', function(){
-      try {
-        navigator.clipboard.writeText(url);
-        b.textContent = 'tersalin';
-        setTimeout(function(){ b.textContent = label; }, 1200);
-      } catch(e){}
-    });
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'dlBtn alt'; b.textContent = label;
+    b.addEventListener('click', function(){ try { navigator.clipboard.writeText(url); b.textContent = 'tersalin'; setTimeout(function(){ b.textContent = label; }, 1200); } catch(e){} });
     return b;
   }
 
   function renderTt(data){
     ttResult.innerHTML = '';
-    var titleTxt = data.title || '';
-    if (titleTxt) {
-      var tc = el('div', 'ttCard');
-      tc.appendChild(el('h3', null, 'Judul'));
-      tc.appendChild(el('div', 'ttSub', titleTxt));
-      ttResult.appendChild(tc);
+    if (data.title) {
+      var tc = el('div', 'ttCard'); tc.appendChild(el('h3', null, 'Judul')); tc.appendChild(el('div', 'ttSub', data.title)); ttResult.appendChild(tc);
     }
-    // author
     if (data.author && (data.author.nickname || data.author.avatar)) {
-      var c = el('div', 'ttCard');
-      c.appendChild(el('h3', null, 'Akun TikTok'));
+      var c = el('div', 'ttCard'); c.appendChild(el('h3', null, 'Akun TikTok'));
       var row = el('div', 'ttAuthor');
-      if (data.author.avatar) {
-        var img = el('img', 'ttAvatar');
-        img.src = data.author.avatar;
-        img.referrerPolicy = 'no-referrer';
-        img.alt = 'avatar';
-        row.appendChild(img);
-      }
+      if (data.author.avatar) { var img = el('img', 'ttAvatar'); img.src = data.author.avatar; img.referrerPolicy = 'no-referrer'; img.alt = 'avatar'; row.appendChild(img); }
       var info = el('div');
       info.appendChild(el('div', 'ttName', data.author.nickname || '—'));
       if (data.author.username) info.appendChild(el('div', 'ttSub', '@' + data.author.username));
-      row.appendChild(info);
-      c.appendChild(row);
+      row.appendChild(info); c.appendChild(row);
       var r = el('div', 'ttRow');
       if (data.author.avatar) {
-        r.appendChild(makeDl('Unduh Foto Profil', data.author.avatar, 'tt_avatar.jpg'));
+        r.appendChild(makeDl('Foto Profil', data.author.avatar, 'tt_avatar.jpg', false, true));
+        r.appendChild(makeDl('Foto (Proxy)', data.author.avatar, 'tt_avatar.jpg', true, false));
         r.appendChild(makeCopy('Salin URL Avatar', data.author.avatar));
       }
-      c.appendChild(r);
-      ttResult.appendChild(c);
+      c.appendChild(r); ttResult.appendChild(c);
     }
-    // video
     if (data.video) {
-      var vc = el('div', 'ttCard');
-      vc.appendChild(el('h3', null, 'Video · tanpa watermark'));
-      if (data.cover) {
-        var cov = el('img', 'ttCover');
-        cov.src = data.cover;
-        cov.referrerPolicy = 'no-referrer';
-        cov.alt = 'cover';
-        vc.appendChild(cov);
-      }
+      var vc = el('div', 'ttCard'); vc.appendChild(el('h3', null, 'Video · tanpa watermark'));
+      if (data.cover) { var cov = el('img', 'ttCover'); cov.src = data.cover; cov.referrerPolicy = 'no-referrer'; cov.alt = 'cover'; vc.appendChild(cov); }
       var vr = el('div', 'ttRow');
-      vr.appendChild(makeDl('Unduh Video', data.video, 'tt_video.mp4'));
+      vr.appendChild(makeDl('Unduh Video', data.video, 'tt_video.mp4', false, true));
+      vr.appendChild(makeDl('Unduh (Proxy)', data.video, 'tt_video.mp4', true, false));
       vr.appendChild(makeCopy('Salin Link Video', data.video));
-      vc.appendChild(vr);
-      ttResult.appendChild(vc);
+      vc.appendChild(vr); ttResult.appendChild(vc);
       try { navigator.clipboard.writeText(data.video); } catch(e){}
     }
-    // audio
     if (data.audio) {
-      var ac = el('div', 'ttCard');
-      ac.appendChild(el('h3', null, 'Audio / Lagu'));
-      if (data.musicTitle || data.musicAuthor) {
-        ac.appendChild(el('div', 'ttSub', (data.musicTitle || '') + (data.musicAuthor ? ' · ' + data.musicAuthor : '')));
-      }
+      var ac = el('div', 'ttCard'); ac.appendChild(el('h3', null, 'Audio / Lagu'));
+      if (data.musicTitle || data.musicAuthor) ac.appendChild(el('div', 'ttSub', (data.musicTitle || '') + (data.musicAuthor ? ' · ' + data.musicAuthor : '')));
       var ar = el('div', 'ttRow');
-      ar.appendChild(makeDl('Unduh Audio', data.audio, 'tt_audio.mp3'));
+      ar.appendChild(makeDl('Unduh Audio', data.audio, 'tt_audio.mp3', false, true));
+      ar.appendChild(makeDl('Audio (Proxy)', data.audio, 'tt_audio.mp3', true, false));
       ar.appendChild(makeCopy('Salin Link Audio', data.audio));
-      ac.appendChild(ar);
-      ttResult.appendChild(ac);
+      ac.appendChild(ar); ttResult.appendChild(ac);
     }
-    // slides
     if (data.slides && data.slides.length) {
-      var sc = el('div', 'ttCard');
-      sc.appendChild(el('h3', null, 'Slide / VT Foto (' + data.slides.length + ')'));
+      var sc = el('div', 'ttCard'); sc.appendChild(el('h3', null, 'Slide / VT Foto (' + data.slides.length + ')'));
       var grid = el('div', 'ttSlides');
       data.slides.forEach(function(s, idx){
         var item = el('div', 'ttSlide');
-        if (s.image) {
-          var im = el('img');
-          im.src = s.image;
-          im.referrerPolicy = 'no-referrer';
-          im.alt = 'slide ' + (idx + 1);
-          item.appendChild(im);
-        }
+        if (s.image) { var im = el('img'); im.src = s.image; im.referrerPolicy = 'no-referrer'; im.alt = 'slide ' + (idx + 1); item.appendChild(im); }
         var btns = el('div', 'btns');
-        if (s.image) btns.appendChild(makeDl('Unduh Foto ' + (idx + 1), s.image, 'tt_slide_' + (idx + 1) + '.jpg'));
-        if (s.live) btns.appendChild(makeDl('Unduh Live ' + (idx + 1), s.live, 'tt_live_' + (idx + 1) + '.mp4', true));
-        item.appendChild(btns);
-        grid.appendChild(item);
+        if (s.image) btns.appendChild(makeDl('Unduh Foto ' + (idx + 1), s.image, 'tt_slide_' + (idx + 1) + '.jpg', false, true));
+        if (s.live) btns.appendChild(makeDl('Unduh Live ' + (idx + 1), s.live, 'tt_live_' + (idx + 1) + '.mp4', true, true));
+        item.appendChild(btns); grid.appendChild(item);
       });
-      sc.appendChild(grid);
-      ttResult.appendChild(sc);
+      sc.appendChild(grid); ttResult.appendChild(sc);
     }
     if (!data.video && !data.audio && (!data.slides || !data.slides.length) && !(data.author && data.author.avatar)) {
-      var ec = el('div', 'ttCard');
-      ec.appendChild(el('div', 'ttSub', 'media tidak lengkap pada respons. cek log teknis.'));
-      ttResult.appendChild(ec);
+      var ec = el('div', 'ttCard'); ec.appendChild(el('div', 'ttSub', 'media tidak lengkap pada respons. cek log teknis.')); ttResult.appendChild(ec);
     }
   }
 
   async function ttFetch(){
     var url = ttUrl.value.trim();
     if (!url) { ttStatus.textContent = 'masukkan tautan tiktok dulu.'; return; }
-    ttGo.disabled = true;
-    ttDot.className = 'dot run';
+    ttGo.disabled = true; ttDot.className = 'dot run';
     ttStatus.textContent = 'mengambil data video…';
-    ttResult.innerHTML = '';
-    ttLog.textContent = '—';
+    ttResult.innerHTML = ''; ttLog.textContent = '—';
     try {
       var r = await fetch('/api/tiktok?url=' + encodeURIComponent(url));
-      var data = await r.json();
-      if (!data.ok) {
-        ttDot.className = 'dot err';
-        ttStatus.textContent = 'gagal: ' + (data.error || 'unknown');
-        ttLog.textContent = JSON.stringify(data, null, 2);
-        return;
-      }
-      ttDot.className = 'dot ok';
-      ttStatus.textContent = 'media ditemukan.';
-      renderTt(data);
-    } catch(e) {
-      ttDot.className = 'dot err';
-      ttStatus.textContent = 'kesalahan jaringan.';
-      ttLog.textContent = String(e);
-    } finally {
-      ttGo.disabled = false;
-    }
+      var raw = await r.text(); var data;
+      try { data = JSON.parse(raw); } catch(e){ ttDot.className = 'dot err'; ttStatus.textContent = 'respon server bukan JSON (' + r.status + ')'; ttLog.textContent = raw.slice(0, 400); return; }
+      if (!data.ok) { ttDot.className = 'dot err'; ttStatus.textContent = 'gagal: ' + (data.error || 'unknown'); ttLog.textContent = JSON.stringify(data, null, 2); return; }
+      ttDot.className = 'dot ok'; ttStatus.textContent = 'media ditemukan.'; renderTt(data);
+    } catch(e) { ttDot.className = 'dot err'; ttStatus.textContent = 'kesalahan jaringan.'; ttLog.textContent = String(e); }
+    finally { ttGo.disabled = false; }
   }
-
   ttGo.addEventListener('click', ttFetch);
-  ttUrl.addEventListener('keydown', function(ev){
-    if (ev.key === 'Enter') { ev.preventDefault(); ttFetch(); }
-  });
+  ttUrl.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); ttFetch(); } });
 })();
 </script>
 </body>
@@ -764,44 +687,59 @@ function rlCheck(req) {
   try {
     const rawIp = req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown';
     const ip = String(rawIp).split(',')[0].trim();
-    const now = Date.now();
-    const W = 10 * 60 * 1000;
-    const M = 5;
+    const now = Date.now(); const W = 60 * 60 * 1000; const M = 15;
     let arr = (rateMap.get(ip) || []).filter(t => now - t < W);
-    if (arr.length >= M) {
-      const waitMs = W - (now - Math.min(...arr));
-      return { allowed: false, waitMs };
-    }
-    arr.push(now);
-    rateMap.set(ip, arr);
-    if (rateMap.size > 600) {
-      for (const [k, v] of rateMap) {
-        if (!v.length || now - v[v.length - 1] > W) rateMap.delete(k);
-      }
-    }
+    if (arr.length >= M) { const waitMs = W - (now - Math.min(...arr)); return { allowed: false, waitMs }; }
+    arr.push(now); rateMap.set(ip, arr);
+    if (rateMap.size > 600) { for (const [k, v] of rateMap) if (!v.length || now - v[v.length - 1] > W) rateMap.delete(k); }
     return { allowed: true, waitMs: 0 };
-  } catch {
-    return { allowed: true, waitMs: 0 };
-  }
+  } catch { return { allowed: true, waitMs: 0 }; }
 }
+
+function parseHost(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
 
 function cleanUrl(u) {
   if (!u || typeof u !== 'string') return null;
   try {
-    const s = u.trim().replace(/^["']|["']$/g, '');
+    const s = u.trim().replace(/^["']|["']$/g, '').replace(/&amp;/g, '&');
     if (!/^https?:\/\//i.test(s)) return null;
     if (NOISE_RE.test(s)) return null;
     return s;
   } catch { return null; }
 }
 
-function extractFromHtml(html, base) {
+function isDestination(candidate, originalHost) {
+  const c = cleanUrl(candidate);
+  if (!c) return false;
+  const host = parseHost(c);
+  if (!host) return false;
+  if (host === originalHost) return false;
+  if (NOISE_RE.test(c)) return false;
+  if (FILE_HOST_RE.test(c)) return true;
+  if (/\/download\//i.test(c) || /\/file\//i.test(c) || /\/d\//i.test(c)) return true;
+  return false;
+}
+
+function isAnyExternal(candidate, originalHost) {
+  const c = cleanUrl(candidate);
+  if (!c) return false;
+  const host = parseHost(c);
+  if (!host) return false;
+  if (host === originalHost) return false;
+  return true;
+}
+
+function extractFromHtml(html, base, originalHost) {
   if (!html) return null;
-  const re = /https?:\/\/[^\s'"<>\\]+/g;
-  let m;
-  while ((m = re.exec(html))) {
-    const u = cleanUrl(m[0]);
-    if (u && HIGH_TARGET_RE.test(u)) return u;
+  const metas = html.match(/<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=([^"'>\s]+)/gi) || [];
+  for (const mt of metas) {
+    const mm = mt.match(/url=([^"'>\s]+)/i);
+    if (mm) { try { const u = cleanUrl(new URL(mm[1], base).href); if (u && isAnyExternal(u, originalHost)) return u; } catch {} }
+  }
+  const jss = html.match(/(?:location\.(?:href|replace)|window\.location)\s*[\(=]\s*["']([^"']+)["']/gi) || [];
+  for (const js of jss) {
+    const mm = js.match(/["']([^"']+)["']/);
+    if (mm) { try { const u = cleanUrl(new URL(mm[1], base).href); if (u && isAnyExternal(u, originalHost)) return u; } catch {} }
   }
   const atb = html.match(/atob\(['"]([^'"]+)['"]\)/g) || [];
   for (const s of atb) {
@@ -810,35 +748,34 @@ function extractFromHtml(html, base) {
       try {
         const dec = Buffer.from(mm[1], 'base64').toString('utf8');
         const u = cleanUrl(dec);
-        if (u && (HIGH_TARGET_RE.test(u) || !NOISE_RE.test(u))) return u;
+        if (u && isAnyExternal(u, originalHost)) return u;
       } catch {}
     }
   }
-  const rel = html.match(/(?:href|url)\s*=\s*["'](\/[^"']*(?:download|file)[^"']*)["']/gi) || [];
-  for (const r of rel) {
-    const mm = r.match(/["']([^"']+)["']/);
-    if (mm && base) {
-      try {
-        const u = new URL(mm[1], base).href;
-        if (cleanUrl(u)) return u;
-      } catch {}
+  const all = html.match(/https?:\/\/[^\s'"<>\\]+/g) || [];
+  for (const raw of all) {
+    const c = cleanUrl(raw);
+    if (c && isDestination(c, originalHost)) return c;
+  }
+  const hrefs = html.match(/href=["']([^"']+)["']/gi) || [];
+  for (const h of hrefs) {
+    const mm = h.match(/href=["']([^"']+)["']/i);
+    if (mm) {
+      try { const u = cleanUrl(new URL(mm[1], base).href); if (u && isAnyExternal(u, originalHost)) return u; } catch {}
     }
   }
-  re.lastIndex = 0;
-  while ((m = re.exec(html))) {
-    const u = cleanUrl(m[0]);
-    if (u) return u;
+  for (const raw of all) {
+    const c = cleanUrl(raw);
+    if (c && isAnyExternal(c, originalHost)) return c;
   }
   return null;
 }
 
 async function pollNtfy(sid, since) {
   try {
-    const r = await fetch(`https://ntfy.sh/m2l-${sid}-cmd/json?poll=1&since=${encodeURIComponent(since)}`, { cache: 'no-store' });
+    const r = await fetch(`https://ntfy.sh/lewat-${sid}-cmd/json?poll=1&since=${encodeURIComponent(since)}`, { cache: 'no-store' });
     if (!r.ok) return { cmds: [], nextSince: since };
-    const txt = await r.text();
-    const cmds = [];
-    let nextSince = since;
+    const txt = await r.text(); const cmds = []; let nextSince = since;
     for (const line of txt.split('\n')) {
       if (!line.trim()) continue;
       try {
@@ -850,42 +787,26 @@ async function pollNtfy(sid, since) {
       } catch {}
     }
     return { cmds, nextSince };
-  } catch {
-    return { cmds: [], nextSince: since };
-  }
+  } catch { return { cmds: [], nextSince: since }; }
 }
 
 async function injectBypass(page) {
   await page.evaluateOnNewDocument(() => {
     const _st = window.setTimeout;
-    window.setTimeout = function(fn, t) {
-      const a = [].slice.call(arguments, 2);
-      return _st.apply(window, [fn, 5].concat(a));
-    };
+    window.setTimeout = function(fn, t) { const a = [].slice.call(arguments, 2); return _st.apply(window, [fn, 5].concat(a)); };
     const _si = window.setInterval;
-    window.setInterval = function(fn, t) {
-      const a = [].slice.call(arguments, 2);
-      return _si.apply(window, [fn, 60].concat(a));
-    };
-    const _now = Date.now;
-    let off = 0;
+    window.setInterval = function(fn, t) { const a = [].slice.call(arguments, 2); return _si.apply(window, [fn, 60].concat(a)); };
+    const _now = Date.now; let off = 0;
     Date.now = function() { off += 6000; return _now() + off; };
     const _pn = performance.now.bind(performance);
     performance.now = function() { off += 6000; return _pn() + off; };
     const _open = window.open;
-    window.open = function(u) {
-      try { if (u && String(u).startsWith('http')) window.__M2L_OPENED = String(u); } catch {}
-      return window;
-    };
+    window.open = function(u) { try { if (u && String(u).startsWith('http')) window.__M2L_OPENED = String(u); } catch {} return window; };
     window.__m2l_unblock = function() {
       document.querySelectorAll('button,input,a,select,textarea,[onclick]').forEach(e => {
         try {
-          e.disabled = false;
-          e.removeAttribute('disabled');
-          e.removeAttribute('readonly');
-          e.style.pointerEvents = 'auto';
-          e.style.visibility = 'visible';
-          e.style.opacity = '1';
+          e.disabled = false; e.removeAttribute('disabled'); e.removeAttribute('readonly');
+          e.style.pointerEvents = 'auto'; e.style.visibility = 'visible'; e.style.opacity = '1';
         } catch {}
       });
       document.querySelectorAll('div').forEach(d => {
@@ -893,9 +814,8 @@ async function injectBypass(page) {
           const st = getComputedStyle(d);
           if (st.position === 'fixed' && (parseInt(st.zIndex) || 0) > 500) {
             const tx = (d.innerText || '').toLowerCase();
-            if (!tx.includes('cookie') && !tx.includes('privacy') && !tx.includes('allow')) {
-              d.style.pointerEvents = 'none';
-              d.style.display = 'none';
+            if (!tx.includes('cookie') && !tx.includes('privacy') && !tx.includes('allow') && !tx.includes('cloudflare')) {
+              d.style.pointerEvents = 'none'; d.style.display = 'none';
             }
           }
         } catch {}
@@ -908,15 +828,9 @@ async function injectBypass(page) {
           const t = ((el.innerText || el.value || el.getAttribute('aria-label') || '') + '').toLowerCase();
           const idc = ((el.id || '') + ' ' + (el.className || '')).toLowerCase();
           const href = (el.getAttribute && (el.getAttribute('href') || '')) + '';
-          if (/safefileku|mediafire|drive\.google|mega\.nz|sfile\.co|\/download\/|\/file\//i.test(href)) {
-            el.click();
-            return;
-          }
+          if (/safefileku|mediafire|drive\.google|mega\.nz|sfile\.co|\/download\/|\/file\//i.test(href)) { el.click(); return; }
           for (const k of K) {
-            if (t.includes(k) || idc.includes(k.replace(' ', ''))) {
-              el.click();
-              break;
-            }
+            if (t.includes(k) || idc.includes(k.replace(' ', ''))) { el.click(); break; }
           }
         } catch {}
       });
@@ -941,249 +855,145 @@ async function launchPage(url) {
   return { browser, page };
 }
 
-async function scanPage(page, captured) {
+async function scanPage(page, captured, originalHost) {
   if (captured) return captured;
-  try {
-    const cur = cleanUrl(page.url());
-    if (cur) return cur;
-  } catch {}
-  try {
-    const opened = await page.evaluate(() => window.__M2L_OPENED || null);
-    const c = cleanUrl(opened);
-    if (c) return c;
-  } catch {}
-  try {
-    const html = await page.content();
-    const hit = extractFromHtml(html, page.url());
-    if (hit) return hit;
-  } catch {}
+  try { const cur = cleanUrl(page.url()); if (cur && isAnyExternal(cur, originalHost)) return cur; } catch {}
+  try { const opened = cleanUrl(await page.evaluate(() => window.__M2L_OPENED || null)); if (opened && isAnyExternal(opened, originalHost)) return opened; } catch {}
+  try { const html = await page.content(); const hit = extractFromHtml(html, page.url(), originalHost); if (hit) return hit; } catch {}
   try {
     const frames = page.frames();
     for (const fr of frames) {
       try {
         if (fr.isDetached()) continue;
-        const fUrl = cleanUrl(fr.url());
-        if (fUrl) return fUrl;
-        const fHtml = await fr.content();
-        const fHit = extractFromHtml(fHtml, fr.url());
-        if (fHit) return fHit;
+        const fUrl = cleanUrl(fr.url()); if (fUrl && isAnyExternal(fUrl, originalHost)) return fUrl;
+        const fHtml = await fr.content(); const fHit = extractFromHtml(fHtml, fr.url(), originalHost); if (fHit) return fHit;
       } catch {}
     }
   } catch {}
   return null;
 }
 
-async function hasCaptchaHint(page) {
+async function detectChallenge(page) {
   try {
     return await page.evaluate(() => {
-      const h = document.documentElement.innerHTML.toLowerCase();
-      return h.includes('captcha') || h.includes('recaptcha') || h.includes('hcaptcha') || h.includes('turnstile') || h.includes('cf-chl') || h.includes('not a robot') || h.includes('verifikasi');
+      const html = (document.documentElement.innerHTML || '').toLowerCase();
+      const title = (document.title || '').toLowerCase();
+      const text = html + ' ' + title;
+      const isCF = text.includes('cf-chl') || text.includes('challenges.cloudflare') || text.includes('cloudflare') || text.includes('turnstile') || text.includes('just a moment') || text.includes('attention required') || text.includes('verify you are human') || text.includes('verifying you are human') || text.includes('checking your browser');
+      const isCap = text.includes('captcha') || text.includes('recaptcha') || text.includes('hcaptcha') || text.includes('not a robot') || text.includes('verifikasi');
+      return { captcha: isCap || isCF, isCloudflare: isCF };
     });
-  } catch { return false; }
+  } catch { return { captcha: false, isCloudflare: false }; }
 }
 
 export default async function handler(req, res) {
-  const u = new URL(req.url, 'http://localhost');
-  const mode = u.searchParams.get('mode');
+  try {
+    const u = new URL(req.url, 'http://localhost');
+    const mode = u.searchParams.get('mode');
+    if (!u.searchParams.get('url')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).send(HTML);
+    }
+    const url = u.searchParams.get('url');
+    if (!url || !/^https?:\/\//i.test(url)) return res.status(400).json({ ok: false, error: 'invalid url' });
+    const originalHost = parseHost(url);
 
-  if (!u.searchParams.get('url')) {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.status(200).send(HTML);
-  }
+    if (mode !== 'live') {
+      const rl = rlCheck(req);
+      if (!rl.allowed) {
+        const s = Math.ceil(rl.waitMs / 1000);
+        return res.status(429).json({ ok: false, error: 'rate limited', waitMs: rl.waitMs, waitText: Math.floor(s / 60) + 'm ' + (s % 60) + 's' });
+      }
+    }
 
-  const url = u.searchParams.get('url');
-  if (!url || !/^https?:\/\//i.test(url)) {
-    return res.status(400).json({ ok: false, error: 'invalid url' });
-  }
+    if (mode === 'live') {
+      const sid = u.searchParams.get('sid') || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no',
+        'Access-Control-Allow-Origin': '*',
+      });
+      const send = (obj) => { try { res.write(JSON.stringify(obj) + '\n'); } catch {} };
+      let browser; const requests = []; let captured = null; let closed = false;
+      req.on('close', () => { closed = true; });
+      try {
+        const launched = await launchPage(url);
+        browser = launched.browser; const page = launched.page;
+        page.on('request', (r) => { try { const ru = r.url(); requests.push(ru); const c = cleanUrl(ru); if (c && isDestination(c, originalHost) && !captured) captured = c; } catch {} });
+        page.on('response', (resp) => { try { const loc = resp.headers()['location']; if (loc) { let abs = loc; if (!/^https?:\/\//i.test(loc)) { try { abs = new URL(loc, resp.url()).href; } catch {} } const c = cleanUrl(abs); if (c && isDestination(c, originalHost) && !captured) captured = c; } } catch {} });
+        page.on('popup', async (popup) => { try { const c = cleanUrl(popup.url()); if (c && isAnyExternal(c, originalHost) && !captured) captured = c; } catch {} });
+        const deadline = Date.now() + 54000; let since = Math.floor(Date.now() / 1000).toString(); let lastShot = 0;
+        while (Date.now() < deadline && !closed) {
+          const found = await scanPage(page, captured, originalHost);
+          if (found) { send({ type: 'done', finalUrl: found, requests: requests.slice(-10) }); break; }
+          const poll = await pollNtfy(sid, since); since = poll.nextSince;
+          for (const cmd of poll.cmds) {
+            try {
+              if (cmd.t === 'click' && typeof cmd.x === 'number' && typeof cmd.y === 'number') await page.mouse.click(cmd.x * 390, cmd.y * 844);
+              else if (cmd.t === 'type' && typeof cmd.text === 'string') await page.keyboard.type(cmd.text, { delay: 25 });
+              else if (cmd.t === 'key' && typeof cmd.key === 'string') await page.keyboard.press(cmd.key);
+              else if (cmd.t === 'continue') await page.evaluate(() => { try { window.__m2l_unblock(); window.__m2l_autoklik(); } catch {} }).catch(() => {});
+            } catch {}
+          }
+          const now = Date.now();
+          if (now - lastShot >= 620) {
+            lastShot = now;
+            try {
+              const buf = await page.screenshot({ type: 'jpeg', quality: 42 });
+              const ch = await detectChallenge(page);
+              send({ type: 'shot', b64: buf.toString('base64'), url: (() => { try { return page.url(); } catch { return ''; } })(), hasCaptcha: ch.captcha, isCloudflare: ch.isCloudflare });
+            } catch {}
+          }
+          await new Promise(r => setTimeout(r, 220));
+        }
+        if (!closed) {
+          const found = await scanPage(page, captured, originalHost);
+          if (found) send({ type: 'done', finalUrl: found, requests: requests.slice(-10) });
+          else send({ type: 'end', requests: requests.slice(-10), lastUrl: requests[requests.length - 1] || null });
+        }
+      } catch (e) { send({ type: 'error', error: String(e) }); }
+      finally { if (browser) await browser.close().catch(() => {}); try { res.end(); } catch {} }
+      return;
+    }
 
-  const rl = rlCheck(req);
-  if (!rl.allowed) {
-    const s = Math.ceil(rl.waitMs / 1000);
-    return res.status(429).json({
-      ok: false,
-      error: 'rate limited',
-      waitMs: rl.waitMs,
-      waitText: Math.floor(s / 60) + 'm ' + (s % 60) + 's'
-    });
-  }
-
-  if (mode === 'live') {
-    const sid = u.searchParams.get('sid') || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
-    res.writeHead(200, {
-      'Content-Type': 'application/x-ndjson; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no',
-      'Access-Control-Allow-Origin': '*',
-    });
-    const send = (obj) => { try { res.write(JSON.stringify(obj) + '\n'); } catch {} };
-
-    let browser;
-    const requests = [];
-    let captured = null;
-    let closed = false;
-    req.on('close', () => { closed = true; });
-
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    if (req.method === 'OPTIONS') return res.status(200).end();
+    let browser; const requests = []; let captured = null;
     try {
       const launched = await launchPage(url);
-      browser = launched.browser;
-      const page = launched.page;
-
-      page.on('request', (r) => {
-        try {
-          const ru = r.url();
-          requests.push(ru);
-          const c = cleanUrl(ru);
-          if (c && HIGH_TARGET_RE.test(c) && !captured) captured = c;
-        } catch {}
-      });
-      page.on('response', (resp) => {
-        try {
-          const loc = resp.headers()['location'];
-          if (loc) {
-            let abs = loc;
-            if (!/^https?:\/\//i.test(loc)) {
-              try { abs = new URL(loc, resp.url()).href; } catch {}
-            }
-            const c = cleanUrl(abs);
-            if (c && HIGH_TARGET_RE.test(c) && !captured) captured = c;
-          }
-        } catch {}
-      });
-      page.on('popup', async (popup) => {
-        try {
-          const c = cleanUrl(popup.url());
-          if (c && !captured) captured = c;
-        } catch {}
-      });
-
-      const deadline = Date.now() + 52000;
-      let since = Math.floor(Date.now() / 1000).toString();
-      let lastShot = 0;
-
-      while (Date.now() < deadline && !closed) {
-        const found = await scanPage(page, captured);
-        if (found) {
-          send({ type: 'done', finalUrl: found, requests: requests.slice(-10) });
-          break;
-        }
-
-        const poll = await pollNtfy(sid, since);
-        since = poll.nextSince;
-        for (const cmd of poll.cmds) {
-          try {
-            if (cmd.t === 'click' && typeof cmd.x === 'number' && typeof cmd.y === 'number') {
-              await page.mouse.click(cmd.x * 390, cmd.y * 844);
-            } else if (cmd.t === 'type' && typeof cmd.text === 'string') {
-              await page.keyboard.type(cmd.text, { delay: 25 });
-            } else if (cmd.t === 'key' && typeof cmd.key === 'string') {
-              await page.keyboard.press(cmd.key);
-            } else if (cmd.t === 'continue') {
-              await page.evaluate(() => { try { window.__m2l_unblock(); window.__m2l_autoklik(); } catch {} }).catch(() => {});
-            }
-          } catch {}
-        }
-
-        const now = Date.now();
-        if (now - lastShot >= 620) {
-          lastShot = now;
-          try {
-            const buf = await page.screenshot({ type: 'jpeg', quality: 42 });
-            const hint = await hasCaptchaHint(page);
-            send({
-              type: 'shot',
-              b64: buf.toString('base64'),
-              url: (() => { try { return page.url(); } catch { return ''; } })(),
-              hasCaptcha: hint,
-            });
-          } catch {}
-        }
-        await new Promise(r => setTimeout(r, 220));
+      browser = launched.browser; const page = launched.page;
+      page.on('request', (r) => { try { const ru = r.url(); requests.push(ru); const c = cleanUrl(ru); if (c && isDestination(c, originalHost) && !captured) captured = c; } catch {} });
+      page.on('response', (resp) => { try { const loc = resp.headers()['location']; if (loc) { let abs = loc; if (!/^https?:\/\//i.test(loc)) { try { abs = new URL(loc, resp.url()).href; } catch {} } const c = cleanUrl(abs); if (c && isDestination(c, originalHost) && !captured) captured = c; } } catch {} });
+      page.on('popup', async (popup) => { try { const c = cleanUrl(popup.url()); if (c && isAnyExternal(c, originalHost) && !captured) captured = c; } catch {} });
+      const deadline = Date.now() + 36000; let finalUrl = null; let sawCaptcha = false; let sawCloudflare = false;
+      while (Date.now() < deadline) {
+        try { if (page.isClosed()) break; } catch { break; }
+        await new Promise(r => setTimeout(r, 320));
+        if (captured) { finalUrl = captured; break; }
+        const found = await scanPage(page, captured, originalHost);
+        if (found) { finalUrl = found; break; }
+        const ch = await detectChallenge(page);
+        if (ch.captcha) sawCaptcha = true; if (ch.isCloudflare) sawCloudflare = true;
+        if (sawCloudflare && !finalUrl) break;
+        try { await page.evaluate(() => { window.__m2l_unblock(); window.__m2l_autoklik(); }); } catch {}
       }
-
-      if (!closed) {
-        const found = await scanPage(page, captured);
-        if (found) send({ type: 'done', finalUrl: found, requests: requests.slice(-10) });
-        else send({ type: 'end', requests: requests.slice(-10), lastUrl: requests[requests.length - 1] || null });
-      }
+      await browser.close().catch(() => {});
+      if (finalUrl) return res.status(200).json({ ok: true, finalUrl, requests: requests.slice(-15) });
+      return res.status(200).json({
+        ok: false,
+        error: sawCloudflare ? 'cloudflare challenge detected' : sawCaptcha ? 'captcha detected' : 'target not found',
+        needCaptcha: sawCaptcha, isCloudflare: sawCloudflare,
+        lastUrl: requests[requests.length - 1] || null,
+        requests: requests.slice(-15),
+      });
     } catch (e) {
-      send({ type: 'error', error: String(e) });
-    } finally {
       if (browser) await browser.close().catch(() => {});
-      try { res.end(); } catch {}
+      return res.status(500).json({ ok: false, error: String(e), requests: requests.slice(-15) });
     }
-    return;
-  }
-
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-
-  let browser;
-  const requests = [];
-  let captured = null;
-
-  try {
-    const launched = await launchPage(url);
-    browser = launched.browser;
-    const page = launched.page;
-
-    page.on('request', (r) => {
-      try {
-        const ru = r.url();
-        requests.push(ru);
-        const c = cleanUrl(ru);
-        if (c && HIGH_TARGET_RE.test(c) && !captured) captured = c;
-      } catch {}
-    });
-    page.on('response', (resp) => {
-      try {
-        const loc = resp.headers()['location'];
-        if (loc) {
-          let abs = loc;
-          if (!/^https?:\/\//i.test(loc)) {
-            try { abs = new URL(loc, resp.url()).href; } catch {}
-          }
-          const c = cleanUrl(abs);
-          if (c && HIGH_TARGET_RE.test(c) && !captured) captured = c;
-        }
-      } catch {}
-    });
-    page.on('popup', async (popup) => {
-      try {
-        const c = cleanUrl(popup.url());
-        if (c && !captured) captured = c;
-      } catch {}
-    });
-
-    const deadline = Date.now() + 38000;
-    let finalUrl = null;
-    let sawCaptcha = false;
-
-    while (Date.now() < deadline) {
-      try { if (page.isClosed()) break; } catch { break; }
-      await new Promise(r => setTimeout(r, 320));
-      if (captured) { finalUrl = captured; break; }
-      const found = await scanPage(page, captured);
-      if (found) { finalUrl = found; break; }
-      if (!sawCaptcha) sawCaptcha = await hasCaptchaHint(page);
-      try { await page.evaluate(() => { window.__m2l_unblock(); window.__m2l_autoklik(); }); } catch {}
-    }
-
-    await browser.close().catch(() => {});
-
-    if (finalUrl) {
-      return res.status(200).json({ ok: true, finalUrl, requests: requests.slice(-15) });
-    }
-    return res.status(200).json({
-      ok: false,
-      error: sawCaptcha ? 'captcha detected' : 'target not found',
-      needCaptcha: sawCaptcha,
-      lastUrl: requests[requests.length - 1] || null,
-      requests: requests.slice(-15),
-    });
-  } catch (e) {
-    if (browser) await browser.close().catch(() => {});
-    return res.status(500).json({ ok: false, error: String(e), requests: requests.slice(-15) });
+  } catch (outer) {
+    try { return res.status(500).json({ ok: false, error: 'fatal: ' + String(outer) }); } catch (e) { return; }
   }
 }
