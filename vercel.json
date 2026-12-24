@@ -1,4 +1,7 @@
 {
+  "engines": {
+    "node": "26.x"
+  },
   "rewrites": [
     { "source": "/", "destination": "/api/index" }
   ]
